@@ -29,6 +29,7 @@
   .svc .note{color:#5f6368;font-size:12px;margin-top:2px} .svc .det{color:#5f6368;font-size:12px;margin-top:6px;line-height:1.6}
   .svc.no .won{font-size:13px;font-weight:600;color:#80868b}
   button.edit{width:100%;margin:0 0 12px;padding:12px;font-size:15px;font-weight:700;border:1px solid #1a73e8;border-radius:12px;background:#fff;color:#1a73e8}
+  .card button.edit{margin:12px 0 0}
   .svc.no .top{display:block} .svc.no .won{display:block;white-space:pre-line;margin-top:4px;line-height:1.6}
   .svc .lim{color:#c5221f;font-size:13px;font-weight:600;margin-top:4px}
   .tag{display:inline-block;background:#1a73e8;color:#fff;font-size:11px;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
@@ -113,6 +114,7 @@ function calc(){
 }
 
 function draw(r){
+  var back='<button class="edit" onclick="editAgain()">↑ 조건 바꾸기</button>';
   var h='<div class="card"><div class="sum"><b>'+esc(r.country)+'</b> · 무게 '+r.kg+'kg · '+esc(r.box)+(r.vol?'<br>부피무게 '+r.vol+'kg':'')+'</div>';
   var first=true;
   r.rows.forEach(function(x){
@@ -126,11 +128,11 @@ function draw(r){
        '<div class="note">'+esc(x.note)+'</div>'+(x.limit?'<div class="lim">'+esc(x.limit)+'</div>':'')+'<div class="det">'+det.map(esc).join('<br>')+'</div></div>';
     first=false;
   });
+  h+=back;   // 아래쪽 버튼: 서비스 목록이 끝나는 곳
   if(r.customs)h+='<div class="cus">🛃 <b>'+esc(r.customs.title)+'</b><br>'+esc(r.customs.text)+'<div class="cf">'+esc(r.customs.foot)+'</div></div>';
   h+='<div class="warn">⚠ <b>예상 금액이에요.</b> 최종 금액은 물건이 모두 도착한 뒤 합포장하고 무게·크기를 재서 카카오톡으로 안내드려요.'+
      (r.notes.length?'<br>'+r.notes.map(esc).join('<br>'):'')+'</div></div>';
-  var back='<button class="edit" onclick="editAgain()">↑ 조건 바꾸기</button>';
-  $('res').innerHTML=back+h+back;
+  $('res').innerHTML=back+h;
   $('fcard').style.display='none';
   window.scrollTo(0,0);
 }
