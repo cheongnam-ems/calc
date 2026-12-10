@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>청남우체국 해외배송 예상 요금 계산기</title>
+<!--
+  청남우체국 고객용 배송비 계산기 — 바깥 호스팅용 화면 (2026-12-10)
+  계산은 구글 Apps Script(계산기.gs의 webApi_)가 하고, 이 파일은 화면만 담당합니다.
+  요금·규격·문구(서비스 설명, 발송 불가 안내, 관부세)는 Apps Script만 고치면 여기에도 그대로 반영됩니다.
+  이 파일을 고쳐야 하는 경우: 화면 모양, 카카오톡·신청서 링크, 주소·운영시간, API 주소가 바뀔 때
+-->
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#f6f7f9;font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#202124}
+  .wrap{max-width:520px;margin:0 auto;padding:16px}
+  h1{font-size:20px;margin:6px 0 2px} .sub{color:#5f6368;font-size:13px;margin-bottom:14px}
+  .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:14px}
+  label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px} label:first-child{margin-top:0}
+  input,select{width:100%;font-size:16px;padding:11px 12px;border:1px solid #dadce0;border-radius:10px;background:#fff;color:#202124}
+  .dims{display:none;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px} .dims.on{display:grid}
+  .hint{color:#80868b;font-size:12px;margin-top:5px;line-height:1.5}
+  button.go{width:100%;margin-top:16px;padding:14px;font-size:17px;font-weight:700;border:none;border-radius:12px;background:#1a73e8;color:#fff}
+  button.go:disabled{opacity:.6}
+  .err{background:#fce8e6;color:#c5221f;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}
+  .sum{font-size:13px;color:#5f6368;margin-bottom:10px;line-height:1.6}
+  .svc{border:1px solid #e8eaed;border-radius:12px;padding:12px;margin-top:8px}
+  .svc.best{border:2px solid #1a73e8;background:#f3f8ff}
+  .svc .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .svc .nm{font-weight:700;font-size:16px} .svc .won{font-weight:800;font-size:20px;white-space:nowrap}
+  .svc .note{color:#5f6368;font-size:12px;margin-top:2px} .svc .det{color:#5f6368;font-size:12px;margin-top:6px;line-height:1.6}
+  .svc.no .won{font-size:13px;font-weight:600;color:#80868b}
+  button.edit{width:100%;margin:0 0 12px;padding:12px;font-size:15px;font-weight:700;border:1px solid #1a73e8;border-radius:12px;background:#fff;color:#1a73e8}
+  .svc.no .top{display:block} .svc.no .won{display:block;white-space:pre-line;margin-top:4px;line-height:1.6}
+  .svc .lim{color:#c5221f;font-size:13px;font-weight:600;margin-top:4px}
+  .tag{display:inline-block;background:#1a73e8;color:#fff;font-size:11px;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+  .cus{background:#e8f0fe;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-top:12px}
+  .cus .cf{color:#5f6368;font-size:12px;margin-top:4px}
+  .warn{background:#fef7e0;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-top:12px}
+  .links a{display:block;text-align:center;padding:12px;border-radius:12px;font-weight:700;text-decoration:none;margin-top:8px}
+  .a1{background:#fee500;color:#191919} .a2{background:#fff;color:#1a73e8;border:1px solid #1a73e8}
+  .foot{color:#9aa0a6;font-size:11px;text-align:center;margin:8px 0 20px}
+</style></head><body><div class="wrap">
+<h1>📦 해외배송 예상 요금 계산기</h1>
+<div class="sub">청남우체국 해외배송대행 · EMS 최대 15% 할인</div>
+
+<div class="card" id="fcard">
+  <label for="country">받는 나라</label>
+  <select id="country"><option value="">불러오는 중…</option></select>
+  <label for="kg">예상 무게 (kg)</label>
+  <input id="kg" type="number" inputmode="decimal" min="0.01" max="30" step="0.1" placeholder="예: 2.5">
+  <div class="hint">박스까지 포함한 전체 무게예요. 정확하지 않아도 괜찮아요.</div>
+  <label for="box">박스 크기</label>
+  <select id="box"></select>
+  <div class="dims" id="dims">
+    <input id="w" type="number" inputmode="decimal" placeholder="가로 cm">
+    <input id="l" type="number" inputmode="decimal" placeholder="세로 cm">
+    <input id="h" type="number" inputmode="decimal" placeholder="높이 cm">
+  </div>
+  <div class="hint">부피가 큰 짐은 실제 무게 대신 부피무게(가로×세로×높이÷6000)로 계산될 수 있어요.</div>
+  <button class="go" id="go" onclick="calc()">요금 계산하기</button>
+  <div id="err"></div>
+</div>
+
+<div id="res"></div>
+
+<div class="card links">
+  <a class="a1" href="https://pf.kakao.com/_TEtfs/chat" target="_blank" rel="noopener">카카오톡으로 문의하기</a>
+  <a class="a2" href="http://forms.gle/ZB33u9A2HJaMrmCJ9" target="_blank" rel="noopener">배송신청서 작성하기</a>
+</div>
+<div class="foot">청남우체국 · 충청남도 청양군 청남면 명덕로 247 · 평일 09:00~18:00</div>
+</div>
+<script>
+/* 계산을 맡는 구글 Apps Script 웹 앱 주소 (배포 주소가 바뀌면 여기만 고치세요) */
+var API = 'https://script.google.com/macros/s/AKfycbyA_wwqr26inr16N08PqVEis7j5nvPMD36GgzMdibaZoNsoiMvnc0b2kRLUsLZ5CZDACw/exec';
+
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function won(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'원';}
+
+/* Apps Script 호출: 먼저 fetch, 막히면 JSONP(<script>)로 다시 시도 */
+function api(params, ok, fail){
+  var q=Object.keys(params).map(function(k){return k+'='+encodeURIComponent(params[k]==null?'':params[k]);}).join('&');
+  fetch(API+'?'+q).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(ok)
+    .catch(function(){jsonp(q, ok, fail);});
+}
+function jsonp(q, ok, fail){
+  var cb='cb'+Date.now()+Math.floor(Math.random()*1000), s=document.createElement('script');
+  var t=setTimeout(function(){done();fail();},25000);
+  function done(){clearTimeout(t);try{delete window[cb];}catch(e){window[cb]=undefined;}if(s.parentNode)s.parentNode.removeChild(s);}
+  window[cb]=function(d){done();ok(d);};
+  s.onerror=function(){done();fail();};
+  s.src=API+'?'+q+'&callback='+cb;
+  document.head.appendChild(s);
+}
+
+api({api:'init'}, function(d){
+  $('country').innerHTML='<option value="">나라를 고르세요</option>'+d.countries.map(function(c){return '<option>'+esc(c)+'</option>';}).join('');
+  $('box').innerHTML=d.boxes.map(function(b){return '<option value="'+esc(b.name)+'">'+esc(b.name)+' 박스 ('+b.w+'×'+b.l+'×'+b.h+'cm)</option>';}).join('')+'<option value="직접입력">크기 직접 입력</option>';
+  var i=d.boxes.findIndex(function(b){return b.name==='3호';}); if(i>=0)$('box').selectedIndex=i;
+}, function(){$('err').innerHTML='<div class="err">화면을 불러오지 못했어요. 새로고침해 주세요.</div>';});
+
+$('box').onchange=function(){$('dims').className='dims'+(this.value==='직접입력'?' on':'');};
+
+function calc(){
+  $('err').innerHTML='';
+  var req={api:'quote',country:$('country').value,kg:$('kg').value,box:$('box').value,w:$('w').value,l:$('l').value,h:$('h').value};
+  if(!req.country){$('err').innerHTML='<div class="err">받는 나라를 골라 주세요.</div>';return;}
+  if(!(Number(req.kg)>0)){$('err').innerHTML='<div class="err">예상 무게를 넣어 주세요.</div>';return;}
+  var b=$('go');b.disabled=true;b.textContent='계산 중… (몇 초 걸려요)';
+  api(req, function(r){b.disabled=false;b.textContent='요금 계산하기';
+      if(!r.ok){$('err').innerHTML='<div class="err">'+esc(r.error)+'</div>';$('res').innerHTML='';return;}
+      draw(r);},
+    function(){b.disabled=false;b.textContent='요금 계산하기';$('err').innerHTML='<div class="err">계산하지 못했어요. 잠시 후 다시 눌러 주세요.</div>';});
+}
+
+function draw(r){
+  var h='<div class="card"><div class="sum"><b>'+esc(r.country)+'</b> · 무게 '+r.kg+'kg · '+esc(r.box)+(r.vol?'<br>부피무게 '+r.vol+'kg':'')+'</div>';
+  var first=true;
+  r.rows.forEach(function(x){
+    if(!x.ok){h+='<div class="svc no"><div class="top"><span class="nm">'+esc(x.service)+'</span><span class="won">'+esc(x.error)+'</span></div></div>';return;}
+    var det=[];
+    if(x.ratePct>0)det.push('기본요금 '+won(x.base)+' → '+x.ratePct+'% 할인 '+won(x.disc));
+    if(x.sur>0)det.push('추가운송수수료 '+won(x.sur)+' 포함');
+    if(r.boxFee>0)det.push('박스비 '+won(r.boxFee)+' 포함');
+    det.push('적용 무게 '+x.apply+'kg');
+    h+='<div class="svc'+(first?' best':'')+'"><div class="top"><span class="nm">'+esc(x.service)+(first?'<span class="tag">가장 저렴</span>':'')+'</span><span class="won">'+won(x.total)+'</span></div>'+
+       '<div class="note">'+esc(x.note)+'</div>'+(x.limit?'<div class="lim">'+esc(x.limit)+'</div>':'')+'<div class="det">'+det.map(esc).join('<br>')+'</div></div>';
+    first=false;
+  });
+  if(r.customs)h+='<div class="cus">🛃 <b>'+esc(r.customs.title)+'</b><br>'+esc(r.customs.text)+'<div class="cf">'+esc(r.customs.foot)+'</div></div>';
+  h+='<div class="warn">⚠ <b>예상 금액이에요.</b> 최종 금액은 물건이 모두 도착한 뒤 합포장하고 무게·크기를 재서 카카오톡으로 안내드려요.'+
+     (r.notes.length?'<br>'+r.notes.map(esc).join('<br>'):'')+'</div></div>';
+  var back='<button class="edit" onclick="editAgain()">↑ 조건 바꾸기</button>';
+  $('res').innerHTML=back+h+back;
+  $('fcard').style.display='none';
+  window.scrollTo(0,0);
+}
+function editAgain(){$('fcard').style.display='';$('res').innerHTML='';window.scrollTo(0,0);}
+</script></body></html>
